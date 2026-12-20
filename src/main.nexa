@@ -1,0 +1,616 @@
+// arrays — array utilities for NEXA, in pure NEXA.
+//
+// Every public action is prefixed with `arr_` because imported action
+// names share one global namespace in NEXA.
+//
+// Why the _float / _string suffixes? Array overloads ([Int] vs [Float]
+// vs [String] under one name) do not resolve in NEXA today, so each
+// element type gets its own name — the same convention as the math
+// package's math_sum / math_sum_float. The unsuffixed name is [Int].
+//
+// There is no arr_sorted_string: NEXA has no string ordering comparison
+// (only ==), so strings cannot be sorted until the language grows one.
+//
+// Actions that return an array return a NEW array; the input is never
+// mutated. (A plain assignment aliases arrays in NEXA — see arr_copy.)
+
+// New [Int] sorted ascending (insertion sort, O(n^2)). xs is unchanged.
+// The `pin_*` lines at the top of array actions pin the element type:
+// NEXA infers an array parameter's element type from uses like
+// assignment to a typed variable, and without a pin some actions do
+// not type-check standalone. They have no runtime effect beyond a
+// length check.
+
+action arr_sorted(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = arr_copy(xs)
+    var i = 1
+    while i < len(out) {
+        var key = out[i] + 0
+        var j = i - 1
+        while j >= 0 and out[j] > key {
+            out[j + 1] = out[j]
+            j = j - 1
+        }
+        out[j + 1] = key
+        i = i + 1
+    }
+    return out
+}
+
+// New [Float] sorted ascending (insertion sort, O(n^2)). xs is unchanged.
+action arr_sorted_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = arr_copy_float(xs)
+    var i = 1
+    while i < len(out) {
+        var key = out[i] + 0.0
+        var j = i - 1
+        while j >= 0 and out[j] > key {
+            out[j + 1] = out[j]
+            j = j - 1
+        }
+        out[j + 1] = key
+        i = i + 1
+    }
+    return out
+}
+
+// New [Int] with the elements of xs in reverse order. xs is unchanged.
+action arr_reverse(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0]
+    remove_at(out, 0)
+    var i = len(xs) - 1
+    while i >= 0 {
+        append(out, xs[i] + 0)
+        i = i - 1
+    }
+    return out
+}
+
+// True if v occurs in xs ([Int]).
+action arr_contains(xs, v) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0 == needle {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// Index of the first occurrence of v in xs ([Int]), or -1 if absent.
+action arr_index_of(xs, v) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0 == needle {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+// How many times v occurs in xs ([Int]).
+action arr_count_of(xs, v) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0
+    var total = 0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0 == needle {
+            total = total + 1
+        }
+        i = i + 1
+    }
+    return total
+}
+
+// New [Int] with duplicates removed, first-occurrence order kept.
+// O(n^2): fine for small arrays, not for tens of thousands of elements.
+action arr_unique(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        if !arr_contains(out, xs[i] + 0) {
+            append(out, xs[i] + 0)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Independent copy of xs ([Int]): mutating the copy does not affect xs
+// (a plain `let b = xs` would alias the same elements).
+action arr_copy(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        append(out, xs[i] + 0)
+        i = i + 1
+    }
+    return out
+}
+
+// New [Int] with xs[start] .. xs[end - 1] (end exclusive). start and
+// end are clamped into [0, len(xs)]; if start >= end after clamping the
+// result is empty. xs is unchanged.
+action arr_slice(xs, start, end) {
+    var lo = start + 0
+    var hi = end + 0
+    if lo < 0 {
+        lo = 0
+    }
+    if hi > len(xs) {
+        hi = len(xs)
+    }
+    var out = [0]
+    remove_at(out, 0)
+    var i = lo
+    while i < hi {
+        append(out, xs[i] + 0)
+        i = i + 1
+    }
+    return out
+}
+
+// First element of a non-empty [Int]. An empty array fails an assert:
+// there is no honest "first of nothing" to return.
+action arr_first(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[0] + 0
+}
+
+// Last element of a non-empty [Int]. An empty array fails an assert.
+action arr_last(xs) {
+    var pin_xs = 0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[len(xs) - 1] + 0
+}
+
+// True if two [Int] arrays have the same length and equal elements in
+// order. (Arrays cannot be compared with == in NEXA.)
+action arr_equal(a, b) {
+    var pin_a = 0  // element-type pin (see header)
+    if len(a) > 0 {
+        pin_a = a[0]
+    }
+    var pin_b = 0  // element-type pin (see header)
+    if len(b) > 0 {
+        pin_b = b[0]
+    }
+    if len(a) != len(b) {
+        return false
+    }
+    var i = 0
+    while i < len(a) {
+        if a[i] + 0 != b[i] + 0 {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+// New [Float] with the elements of xs in reverse order. xs is unchanged.
+action arr_reverse_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0.0]
+    remove_at(out, 0)
+    var i = len(xs) - 1
+    while i >= 0 {
+        append(out, xs[i] + 0.0)
+        i = i - 1
+    }
+    return out
+}
+
+// True if v occurs in xs ([Float]).
+action arr_contains_float(xs, v) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0.0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0.0 == needle {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// Index of the first occurrence of v in xs ([Float]), or -1 if absent.
+action arr_index_of_float(xs, v) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0.0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0.0 == needle {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+// How many times v occurs in xs ([Float]).
+action arr_count_of_float(xs, v) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + 0.0
+    var total = 0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + 0.0 == needle {
+            total = total + 1
+        }
+        i = i + 1
+    }
+    return total
+}
+
+// New [Float] with duplicates removed, first-occurrence order kept.
+// O(n^2): fine for small arrays, not for tens of thousands of elements.
+action arr_unique_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0.0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        if !arr_contains_float(out, xs[i] + 0.0) {
+            append(out, xs[i] + 0.0)
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Independent copy of xs ([Float]): mutating the copy does not affect xs
+// (a plain `let b = xs` would alias the same elements).
+action arr_copy_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [0.0]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        append(out, xs[i] + 0.0)
+        i = i + 1
+    }
+    return out
+}
+
+// New [Float] with xs[start] .. xs[end - 1] (end exclusive). start and
+// end are clamped into [0, len(xs)]; if start >= end after clamping the
+// result is empty. xs is unchanged.
+action arr_slice_float(xs, start, end) {
+    var lo = start + 0
+    var hi = end + 0
+    if lo < 0 {
+        lo = 0
+    }
+    if hi > len(xs) {
+        hi = len(xs)
+    }
+    var out = [0.0]
+    remove_at(out, 0)
+    var i = lo
+    while i < hi {
+        append(out, xs[i] + 0.0)
+        i = i + 1
+    }
+    return out
+}
+
+// First element of a non-empty [Float]. An empty array fails an assert:
+// there is no honest "first of nothing" to return.
+action arr_first_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[0] + 0.0
+}
+
+// Last element of a non-empty [Float]. An empty array fails an assert.
+action arr_last_float(xs) {
+    var pin_xs = 0.0  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[len(xs) - 1] + 0.0
+}
+
+// True if two [Float] arrays have the same length and equal elements in
+// order. (Arrays cannot be compared with == in NEXA.)
+action arr_equal_float(a, b) {
+    var pin_a = 0.0  // element-type pin (see header)
+    if len(a) > 0 {
+        pin_a = a[0]
+    }
+    var pin_b = 0.0  // element-type pin (see header)
+    if len(b) > 0 {
+        pin_b = b[0]
+    }
+    if len(a) != len(b) {
+        return false
+    }
+    var i = 0
+    while i < len(a) {
+        if a[i] + 0.0 != b[i] + 0.0 {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+// New [String] with the elements of xs in reverse order. xs is unchanged.
+action arr_reverse_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [""]
+    remove_at(out, 0)
+    var i = len(xs) - 1
+    while i >= 0 {
+        append(out, xs[i] + "")
+        i = i - 1
+    }
+    return out
+}
+
+// True if v occurs in xs ([String]).
+action arr_contains_string(xs, v) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + ""
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + "" == needle {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// Index of the first occurrence of v in xs ([String]), or -1 if absent.
+action arr_index_of_string(xs, v) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + ""
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + "" == needle {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+// How many times v occurs in xs ([String]).
+action arr_count_of_string(xs, v) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var needle = v + ""
+    var total = 0
+    var i = 0
+    while i < len(xs) {
+        if xs[i] + "" == needle {
+            total = total + 1
+        }
+        i = i + 1
+    }
+    return total
+}
+
+// New [String] with duplicates removed, first-occurrence order kept.
+// O(n^2): fine for small arrays, not for tens of thousands of elements.
+action arr_unique_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [""]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        if !arr_contains_string(out, xs[i] + "") {
+            append(out, xs[i] + "")
+        }
+        i = i + 1
+    }
+    return out
+}
+
+// Independent copy of xs ([String]): mutating the copy does not affect xs
+// (a plain `let b = xs` would alias the same elements).
+action arr_copy_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    var out = [""]
+    remove_at(out, 0)
+    var i = 0
+    while i < len(xs) {
+        append(out, xs[i] + "")
+        i = i + 1
+    }
+    return out
+}
+
+// New [String] with xs[start] .. xs[end - 1] (end exclusive). start and
+// end are clamped into [0, len(xs)]; if start >= end after clamping the
+// result is empty. xs is unchanged.
+action arr_slice_string(xs, start, end) {
+    var lo = start + 0
+    var hi = end + 0
+    if lo < 0 {
+        lo = 0
+    }
+    if hi > len(xs) {
+        hi = len(xs)
+    }
+    var out = [""]
+    remove_at(out, 0)
+    var i = lo
+    while i < hi {
+        append(out, xs[i] + "")
+        i = i + 1
+    }
+    return out
+}
+
+// First element of a non-empty [String]. An empty array fails an assert:
+// there is no honest "first of nothing" to return.
+action arr_first_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[0] + ""
+}
+
+// Last element of a non-empty [String]. An empty array fails an assert.
+action arr_last_string(xs) {
+    var pin_xs = ""  // element-type pin (see header)
+    if len(xs) > 0 {
+        pin_xs = xs[0]
+    }
+    assert(len(xs) > 0)
+    return xs[len(xs) - 1] + ""
+}
+
+// True if two [String] arrays have the same length and equal elements in
+// order. (Arrays cannot be compared with == in NEXA.)
+action arr_equal_string(a, b) {
+    var pin_a = ""  // element-type pin (see header)
+    if len(a) > 0 {
+        pin_a = a[0]
+    }
+    var pin_b = ""  // element-type pin (see header)
+    if len(b) > 0 {
+        pin_b = b[0]
+    }
+    if len(a) != len(b) {
+        return false
+    }
+    var i = 0
+    while i < len(a) {
+        if a[i] + "" != b[i] + "" {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+// Smoke-test the package and return true. These call sites also pin each
+// action's element type, which is what lets this library pass
+// `nexa check` standalone, before any consumer imports it.
+action arr_self_check() {
+    // Direct literal calls first: these pin each action's element type.
+    assert(arr_equal([1], [1]))
+    assert(arr_equal_float([1.5], [1.5]))
+    assert(arr_equal_string(["a"], ["a"]))
+    assert(arr_equal(arr_sorted([3, 1, 2]), [1, 2, 3]))
+    assert(arr_equal_float(arr_sorted_float([2.5, 1.5]), [1.5, 2.5]))
+    assert(arr_equal(arr_reverse([1, 2, 3]), [3, 2, 1]))
+    assert(arr_equal_float(arr_reverse_float([1.5, 2.5]), [2.5, 1.5]))
+    assert(arr_equal_string(arr_reverse_string(["a", "b"]), ["b", "a"]))
+    assert(arr_contains([1, 2], 2))
+    assert(arr_contains_float([1.5], 1.5))
+    assert(arr_contains_string(["a"], "a"))
+    assert(arr_index_of([5, 6], 6) == 1)
+    assert(arr_index_of_float([5.5], 9.5) == -1)
+    assert(arr_index_of_string(["a", "b"], "b") == 1)
+    assert(arr_count_of([1, 1, 2], 1) == 2)
+    assert(arr_count_of_float([1.5, 1.5], 1.5) == 2)
+    assert(arr_count_of_string(["a", "a"], "a") == 2)
+    assert(arr_equal(arr_unique([1, 1, 2]), [1, 2]))
+    assert(arr_equal_float(arr_unique_float([1.5, 1.5]), [1.5]))
+    assert(arr_equal_string(arr_unique_string(["a", "a"]), ["a"]))
+    assert(arr_equal(arr_copy([1, 2]), [1, 2]))
+    assert(arr_equal_float(arr_copy_float([1.5]), [1.5]))
+    assert(arr_equal_string(arr_copy_string(["a"]), ["a"]))
+    assert(arr_equal(arr_slice([1, 2, 3], 1, 3), [2, 3]))
+    assert(arr_equal_float(arr_slice_float([1.5, 2.5], 0, 1), [1.5]))
+    assert(arr_equal_string(arr_slice_string(["a", "b"], 1, 2), ["b"]))
+    assert(arr_first([7, 8]) == 7)
+    assert(arr_first_float([7.5]) == 7.5)
+    assert(arr_first_string(["x"]) == "x")
+    assert(arr_last([7, 8]) == 8)
+    assert(arr_last_float([7.5]) == 7.5)
+    assert(arr_last_string(["x"]) == "x")
+    return true
+}
